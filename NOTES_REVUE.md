@@ -32,7 +32,7 @@ Modèle d'entrée :
   calcul du guide corrects ; `girabase.mcpb` assemblé, manifeste à 8 outils.
 - En suspens : le `girabase (1.21).mcpb` déjà publié contient probablement le nom réel dans `author` ; il sera
   corrigé à la prochaine publication.
-- À relire par Gemini : toute la branche.
+- Relu par Gemini (pont n° 331) : avis favorable, rien de bloquant (compatibilité 1.2.1, chemins, erreurs, mcpb vérifiés).
 - Question pour YannFR81 : publier une version 1.2.2 (exe et mcpb) après fusion ?
 
 ## 2026-11-14 — Claude — branche contexte-ia
