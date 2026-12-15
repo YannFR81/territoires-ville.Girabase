@@ -12,7 +12,7 @@ requires-python = ">=3.10"
 dependencies = ["PySide6-Essentials>=6.6"]
 
 [project.scripts]
-girabase-mcp = "girabase.mcp.serveur:main"
+girabase-mcp = "girabase.serveur_mcp.serveur:main"
 
 [project.optional-dependencies]
 dev = ["pytest>=7", "pyinstaller>=6", "ezdxf>=1.1", "numpy"]

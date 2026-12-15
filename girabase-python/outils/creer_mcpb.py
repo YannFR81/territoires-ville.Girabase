@@ -11,7 +11,7 @@ RACINE = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RACINE))
 
 from girabase import __version__                      # noqa: E402
-from girabase.mcp.outils import INSTRUCTIONS, OUTILS  # noqa: E402
+from girabase.serveur_mcp.serveur import INSTRUCTIONS, liste_outils  # noqa: E402
 
 
 def manifeste() -> dict:
@@ -23,7 +23,7 @@ def manifeste() -> dict:
         "description": "Calcul de capacité des carrefours giratoires (portage Python de GIRABASE 4, CERTU/CEREMA) "
                        "et analyse des carrefours sur les données de l'IGN.",
         "long_description": INSTRUCTIONS,
-        "author": {"name": "Yann Steffan — portage Python de Girabase",
+        "author": {"name": "YannFR81 — portage Python de Girabase",
                    "url": "https://github.com/YannFR81/territoires-ville.Girabase"},
         "homepage": "https://github.com/YannFR81/territoires-ville.Girabase",
         "repository": {"type": "git", "url": "https://github.com/YannFR81/territoires-ville.Girabase"},
@@ -32,7 +32,7 @@ def manifeste() -> dict:
         "icon": "icon.png",
         "server": {"type": "binary", "entry_point": "server/girabase-mcp.exe",
                    "mcp_config": {"command": "${__dirname}/server/girabase-mcp.exe", "args": [], "env": {}}},
-        "tools": [{"name": o["name"], "description": o["title"]} for o in OUTILS],
+        "tools": [{"name": o["name"], "description": o["title"]} for o in liste_outils()],
         "tools_generated": False,
         "compatibility": {"platforms": ["win32"]},
     }

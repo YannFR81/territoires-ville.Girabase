@@ -1,19 +1,87 @@
-"""Serveur MCP sur l'entrée et la sortie standard (JSON-RPC 2.0, un message JSON par ligne).
+"""Serveur MCP de Girabase : fiche du logiciel, liste des outils et transport stdio (JSON-RPC 2.0, un message JSON
+par ligne).
 
-Implémente le strict nécessaire de la spécification Model Context Protocol pour exposer des outils :
-initialize, notifications/initialized, ping, tools/list et tools/call. Aucune dépendance externe.
+Structure commune aux portages des logiciels du CEREMA (voir ``socle.py`` et ``docs/mcp.md``), avec une différence
+voulue : pas de SDK ``mcp``, pour que ``girabase-mcp.exe`` reste sans dépendance. Le transport implémente le strict
+nécessaire de la spécification : initialize, notifications/initialized, ping, tools/list et tools/call. Les erreurs
+sont rendues comme le fait ``socle.proteger`` : message en français, jamais de trace Python.
 """
 from __future__ import annotations
 
+import inspect
 import json
 import sys
 import traceback
-from typing import Any, Optional, TextIO
+from pathlib import Path
+from typing import Any, Callable, Optional, TextIO
 
-from .. import __version__
-from .outils import INSTRUCTIONS, OUTILS, ErreurOutil, Girabase
+from .. import DEVISE, __version__
+from .outils import OUTILS
+from .schemas import ALIAS, SCHEMAS
+from .socle import ErreurOutil, Logiciel, a_propos, json_propre
 
 VERSIONS = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
+
+LOGICIEL = Logiciel(
+    nom="Girabase",
+    version=__version__,
+    origine="GIRABASE 4 du CERTU / CETE de l’Ouest (Visual Basic 6), code publié par le CEREMA sous GPL v3",
+    description="Capacité des carrefours giratoires : réserve de capacité, files et attentes avec le modèle de "
+                "GIRABASE 4, projets .gbs, analyse d’un carrefour sur les données de l’IGN, coordonnées et KML.",
+    instructions=(
+        f"Girabase {__version__} — portage Python de GIRABASE 4 (CERTU/CEREMA, licence GPL v3) : capacité des "
+        "carrefours giratoires. Démarche type : analyser_carrefour (position) → compléter le « giratoire » renvoyé "
+        "avec le milieu et les trafics → calculer_capacite → ecrire_projet_gbs / exporter_kml. Les résultats "
+        "reproduisent ceux de Girabase 4 ; la géométrie issue de la BD TOPO est une proposition à vérifier sur plan "
+        "topographique. Citer la mention « sources » (IGN, Licence Ouverte Etalab 2.0) dans les documents produits. "
+        "Les chemins de fichiers sont absolus ; aucun fichier n’est remplacé sans ecraser=true."),
+    depot="https://github.com/YannFR81/territoires-ville.Girabase",
+    complements={"devise": DEVISE},
+)
+INSTRUCTIONS = LOGICIEL.instructions
+
+
+def _a_propos() -> dict:
+    """Logiciel servi (Girabase), version, origine CEREMA, auteur du portage et version du socle MCP commun."""
+    return a_propos(LOGICIEL)
+
+
+_a_propos.__name__ = "a_propos"
+FONCTIONS: dict[str, Callable] = {f.__name__: f for f in [_a_propos, *OUTILS]}
+
+
+def liste_outils() -> list[dict]:
+    """Définitions des outils (tools/list) : nom, titre, description (docstring), schéma et annotations."""
+    return [{"name": nom, "title": SCHEMAS[nom]["title"], "description": inspect.cleandoc(f.__doc__ or ""),
+             "inputSchema": SCHEMAS[nom]["inputSchema"], "annotations": SCHEMAS[nom]["annotations"]}
+            for nom, f in FONCTIONS.items()]
+
+
+def appeler(nom: str, arguments: dict) -> Any:
+    """Appelle un outil ; ``ErreurOutil`` au message en français si l'appel échoue (comme ``socle.proteger``)."""
+    fonction = FONCTIONS[nom]
+    args = {ALIAS.get(nom, {}).get(k, k): v for k, v in arguments.items()}
+    acceptes = inspect.signature(fonction).parameters
+    inconnus = sorted(set(args) - set(acceptes))
+    if inconnus:
+        raise ErreurOutil(f"Paramètre(s) inconnu(s) pour {nom} : {', '.join(inconnus)} "
+                          f"(attendu : {', '.join(acceptes) or 'aucun'}).")
+    manquants = [p.name for p in acceptes.values() if p.default is inspect.Parameter.empty and p.name not in args]
+    if manquants:
+        raise ErreurOutil(f"Paramètre(s) obligatoire(s) manquant(s) pour {nom} : {', '.join(manquants)}.")
+    try:
+        return json_propre(fonction(**args))
+    except (ErreurOutil, ValueError, KeyError) as exc:
+        message = exc.args[0] if exc.args else str(exc)
+        raise ErreurOutil(str(message)) from exc
+    except OSError as exc:
+        raise ErreurOutil(f"Fichier inaccessible : {exc.filename or ''} ({exc.strerror or exc})") from exc
+    except Exception as exc:
+        _journal(traceback.format_exc())
+        derniere = traceback.extract_tb(exc.__traceback__)[-1]
+        raise ErreurOutil(f"Erreur interne de {LOGICIEL.nom} ({type(exc).__name__} : {exc}, "
+                          f"{Path(derniere.filename).name}:{derniere.lineno}). Signalez-la à {LOGICIEL.auteur}.") \
+            from exc
 
 
 def _journal(texte: str) -> None:
@@ -21,9 +89,6 @@ def _journal(texte: str) -> None:
 
 
 class ServeurMCP:
-    def __init__(self, girabase: Optional[Girabase] = None):
-        self.girabase = girabase or Girabase()
-
     def traiter(self, message: dict) -> Optional[dict]:
         """Réponse JSON-RPC à un message (None pour une notification)."""
         ident = message.get("id")
@@ -51,15 +116,15 @@ class ServeurMCP:
             demandee = params.get("protocolVersion")
             return {"protocolVersion": demandee if demandee in VERSIONS else VERSIONS[0],
                     "capabilities": {"tools": {"listChanged": False}},
-                    "serverInfo": {"name": "girabase", "title": "Girabase (portage Python de GIRABASE 4)",
-                                   "version": __version__},
-                    "instructions": INSTRUCTIONS}
+                    "serverInfo": {"name": LOGICIEL.nom.lower(), "title": "Girabase (portage Python de GIRABASE 4)",
+                                   "version": LOGICIEL.version},
+                    "instructions": LOGICIEL.instructions}
         if methode.startswith("notifications/"):
             return None
         if methode == "ping":
             return {}
         if methode == "tools/list":
-            return {"tools": OUTILS}
+            return {"tools": liste_outils()}
         if methode == "tools/call":
             nom, arguments = params.get("name", ""), params.get("arguments")
             if not isinstance(nom, str):
@@ -72,15 +137,12 @@ class ServeurMCP:
         raise _ErreurRPC(-32601, f"Méthode inconnue : {methode}")
 
     def _appel_outil(self, nom: str, arguments: dict) -> dict:
-        if nom not in self.girabase.traitements:
+        if nom not in FONCTIONS:
             raise _ErreurRPC(-32602, f"Outil inconnu : {nom}")
         try:
-            donnees = self.girabase.appeler(nom, arguments)
+            donnees = appeler(nom, arguments)
         except ErreurOutil as exc:
             return {"content": [{"type": "text", "text": str(exc)}], "isError": True}
-        except Exception as exc:                 # erreur inattendue : message utile, serveur maintenu
-            _journal(traceback.format_exc())
-            return {"content": [{"type": "text", "text": f"Erreur de Girabase : {exc}"}], "isError": True}
         texte = json.dumps(donnees, ensure_ascii=False, indent=1)
         return {"content": [{"type": "text", "text": texte}], "structuredContent": donnees, "isError": False}
 
@@ -136,7 +198,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     if "--aide" in argv or "--help" in argv:
         print("Serveur MCP de Girabase (stdio). À déclarer dans le client d'IA, par exemple Claude Desktop :\n"
               '  "mcpServers": {"girabase": {"command": "C:\\\\Outils\\\\girabase-mcp.exe"}}\n'
-              "Outils : " + ", ".join(o["name"] for o in OUTILS))
+              "Outils : " + ", ".join(FONCTIONS))
         return 0
     # Entrées/sorties en UTF-8, fins de ligne « \n » (Windows) ; journal en UTF-8 sur stderr
     try:
@@ -145,7 +207,7 @@ def main(argv: Optional[list[str]] = None) -> int:
         pass
     entree = open(sys.stdin.fileno(), "r", encoding="utf-8", closefd=False)
     sortie = open(sys.stdout.fileno(), "w", encoding="utf-8", newline="\n", closefd=False)
-    _journal(f"Girabase {__version__} prêt ({len(OUTILS)} outils).")
+    _journal(f"Girabase {__version__} prêt ({len(FONCTIONS)} outils).")
     try:
         boucle(entree, sortie)
     except KeyboardInterrupt:

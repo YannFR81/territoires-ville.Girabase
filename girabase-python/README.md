@@ -133,9 +133,11 @@ reprend dans les projets et les exports ; voir [sources et licences](docs/source
 
 ## Serveur MCP pour les assistants d'IA
 
-`girabase-mcp.exe` (ou `python -m girabase.mcp`) est un serveur
-[Model Context Protocol](https://modelcontextprotocol.io) en stdio, sans dépendance. Il expose sept outils :
+`girabase-mcp.exe` (ou `python -m girabase.serveur_mcp`) est un serveur
+[Model Context Protocol](https://modelcontextprotocol.io) en stdio, sans dépendance, sur la structure commune aux
+portages des logiciels du CEREMA ([docs/mcp.md](docs/mcp.md)). Il expose huit outils :
 
+- `a_propos` ;
 - `calculer_capacite` ;
 - `lire_projet_gbs` et `ecrire_projet_gbs` ;
 - `analyser_carrefour` ;

@@ -1,5 +1,14 @@
 # Nouveautés de Girabase Python
 
+## Prochaine version (non publiée)
+
+- **Serveur MCP sur la structure commune** aux portages des logiciels du CEREMA (Giration, StructUrb, Girabase) :
+  module `girabase.serveur_mcp`, socle commun, nouvel outil `a_propos`. Toujours sans dépendance ; l'ancien
+  `python -m girabase.mcp` reste accepté.
+- Chemins de fichiers absolus ; le paramètre `remplacer` devient `ecraser` (l'ancien nom reste accepté), et
+  `lire_projet_gbs` prend `chemin`.
+- Extension `girabase.mcpb` : auteur indiqué sous le pseudo YannFR81.
+
 ## 1.2.1 — 9 octobre 2026
 
 - Girabase Python s'adresse à toutes les collectivités territoriales. Les textes ont été rendus génériques.
