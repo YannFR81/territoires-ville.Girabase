@@ -357,6 +357,7 @@ Pour vérifier l'installation : `girabase-mcp.exe --version` dans une invite de 
 
 | Outil | Rôle | Internet |
 |---|---|---|
+| `a_propos` | version de Girabase et du serveur | non |
 | `calculer_capacite` | capacité, réserves, files, attentes, contrôles et conseils de Girabase 4, pour un giratoire décrit en JSON ou un fichier `.gbs` | non |
 | `lire_projet_gbs` | lire un projet `.gbs` | non |
 | `ecrire_projet_gbs` | créer un projet `.gbs`, qui s'ouvre dans Girabase (pas d'écrasement sans accord) | non |
@@ -364,6 +365,9 @@ Pour vérifier l'installation : `girabase-mcp.exe --version` dans une invite de 
 | `convertir_coordonnees` | WGS84, DMS, Lambert-93, CC42–CC50, UTM outre-mer | non |
 | `rechercher_lieu` | géocodage IGN d'une adresse ou d'un lieu | oui (IGN) |
 | `exporter_kml` | schéma géoréférencé en KML | non |
+
+Les fichiers se désignent par leur chemin complet (par exemple `C:\Etudes\giratoire.gbs`). Un fichier existant
+n'est remplacé que si vous le demandez à l'assistant.
 
 ### 6.3 Exemples de demandes
 
